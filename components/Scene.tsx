@@ -1040,7 +1040,10 @@ function WallMesh({ wall, height, openings, color, solid }: {
       rotation={[0, (wall.rotationY * Math.PI) / 180, 0]}
     >
       {pieces.map((p, i) => (
-        <mesh key={i} position={[(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, WALL_T / 2]} receiveShadow={solid}>
+        // Шолу режимінде қабырға 12% мөлдір «елес» (бөлмені қиып көрсету). Фотода ол
+        // «қырау әйнек» болып шығады, сондықтан елес қабырға фотодан жасырылады; тұтас (walk) қалады.
+        <mesh key={i} position={[(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, WALL_T / 2]} receiveShadow={solid}
+          {...(solid ? {} : { userData: PATHTRACE_HIDE_USERDATA })}>
           <boxGeometry args={[p.x1 - p.x0, p.y1 - p.y0, WALL_T]} />
           {/*
             ⚠ `key` МІНДЕТТІ. Екеуі бір типті элемент болғандықтан, онсыз React
