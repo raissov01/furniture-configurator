@@ -88,6 +88,16 @@ describe('/api/render', () => {
     expect(state.calls[0]!.prompt).toContain('Use image 2 ONLY')
   })
 
+  it('source=pathtrace: промпт дәл рендер ережесімен, әдепкіде скриншот', async () => {
+    expect((await post({ image, source: 'pathtrace' })).status).toBe(200)
+    expect(state.calls[0]!.prompt).toContain('exact physically-based render')
+    expect((await post({ image })).status).toBe(200)
+    expect(state.calls[1]!.prompt).toContain('Geometry is fixed')
+    const bad = await post({ image, source: 'x' })
+    expect(bad.status).toBe(400)
+    expect(await bad.json()).toMatchObject({ field: 'source' })
+  })
+
   it('жарамсыз дене — 400 және өріс аты, провайдер шақырылмайды', async () => {
     const missing = await post({ image, referenceMode: 'cameraReference' })
     expect(missing.status).toBe(400)

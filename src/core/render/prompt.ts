@@ -32,6 +32,14 @@ export type RenderStyle = (typeof RENDER_STYLES)[number]
 export const RENDER_REFERENCE_MODES = ['scene', 'cameraReference'] as const
 export type RenderReferenceMode = (typeof RENDER_REFERENCE_MODES)[number]
 
+/**
+ * Кіріс сурет қайдан: `screenshot` — тірі 3D скриншот (модель геометрияны
+ * «болжайды»); `pathtrace` — браузердегі ДӘЛ физикалық рендер, онда геометрия
+ * мен түс бұрыннан дұрыс, ЖИ тек фотореализм қосады.
+ */
+export const RENDER_SOURCES = ['screenshot', 'pathtrace'] as const
+export type RenderSource = (typeof RENDER_SOURCES)[number]
+
 export const RENDER_STAGINGS = ['wardrobe', 'kitchen', 'openShelves', 'closed'] as const
 export type RenderStaging = (typeof RENDER_STAGINGS)[number]
 
@@ -145,6 +153,8 @@ export type RenderPromptInput = {
   staging: readonly RenderStaging[]
   aspect: RenderAspect
   reference: RenderReferenceMode
+  /** Әдепкі `screenshot`. */
+  source?: RenderSource | undefined
   style?: RenderStyle | undefined
   /** Клиенттің еркін тілегі; ережелерді БҰЗА АЛМАЙДЫ. */
   hint?: string | undefined
@@ -203,14 +213,25 @@ export function buildRenderPrompt(input: RenderPromptInput): RenderPrompt {
   const frame = renderFrame(input.aspect)
   const lines: string[] = []
 
+  const exact = input.source === 'pathtrace'
   lines.push(input.reference === 'cameraReference'
     ? 'You receive two images. Image 1 is a 3D model of made-to-measure furniture. Image 2 is a photo of the client\'s room.'
     : 'You receive one image: a 3D model of made-to-measure furniture.')
-  lines.push(
-    'Turn image 1 into a photorealistic interior photograph of exactly this furniture.',
-    'Geometry is fixed: keep every cabinet, door, drawer, shelf, handle and appliance with the same count, position, size and proportions. Do not add, remove, merge, resize or reshape any furniture part; closed doors stay closed.',
-    'Remove the grid, dimension labels, selection outlines and any other editor overlays.',
-  )
+  if (exact) {
+    // Кіріс — физикалық дәл рендер: ЖИ-ге тек «фотоға жақындату» рұқсат.
+    lines.push(
+      'Image 1 is an exact physically-based render of the real furniture model: its geometry, proportions, layout, materials and colours are already correct.',
+      'Keep geometry, proportions, layout, materials and colours EXACTLY as in image 1: every cabinet, door, drawer, shelf and handle keeps the same count, position, size and shape; do not shift, recolour or restyle anything.',
+      'Only add photorealism: subtle real surface detail and micro-texture, natural light falloff and soft shadows, gentle lens realism (very slight depth of field, faint vignette, natural highlights). Do not repaint the scene.',
+      'Do not add any new furniture, objects or decor, and do not restage the scene in a way that changes the furniture.',
+    )
+  } else {
+    lines.push(
+      'Turn image 1 into a photorealistic interior photograph of exactly this furniture.',
+      'Geometry is fixed: keep every cabinet, door, drawer, shelf, handle and appliance with the same count, position, size and proportions. Do not add, remove, merge, resize or reshape any furniture part; closed doors stay closed.',
+      'Remove the grid, dimension labels, selection outlines and any other editor overlays.',
+    )
+  }
   if (input.reference === 'cameraReference') {
     lines.push('Use image 2 ONLY as a reference for camera position, viewing angle, lens perspective and composition. Do not copy any furniture, objects or decor from image 2.')
   }
@@ -221,15 +242,16 @@ export function buildRenderPrompt(input: RenderPromptInput): RenderPrompt {
     lines.push('Rule: a surface listed as a solid colour stays a flat solid colour — no added wood grain, veining or pattern. Apply a texture only where it is listed.')
   }
 
-  const stagings = RENDER_STAGINGS.filter((s): s is Exclude<RenderStaging, 'closed'> => s !== 'closed' && input.staging.includes(s))
+  // Дәл рендерде мазмұн қосылмайды: «Do not add any new ... objects» жоғарыда айтылды.
+  const stagings = exact ? [] : RENDER_STAGINGS.filter((s): s is Exclude<RenderStaging, 'closed'> => s !== 'closed' && input.staging.includes(s))
   if (stagings.length > 0) {
     lines.push(...stagings.map((s) => STAGING_TEXT[s]))
     lines.push('Staging items only sit inside existing open compartments or on existing surfaces; they never cover, hide or change the furniture shape.')
-  } else {
+  } else if (!exact) {
     lines.push('Do not add items inside or on the furniture.')
   }
 
-  if (input.style) lines.push(STYLE_TEXT[input.style])
+  if (input.style && !exact) lines.push(STYLE_TEXT[input.style])
   lines.push(
     `Frame: ${input.aspect} (the result is cropped to ${frame.crop.width}×${frame.crop.height} px); keep the whole furniture inside the frame with a small margin.`,
     'Soft natural light, soft contact shadows, realistic reflections, sharp focus. No people, no animals, no text, no logos, no watermarks.',
@@ -263,6 +285,7 @@ export const RenderRequestSchema = z.strictObject({
   image: imageDataUrl('png'),
   reference: imageDataUrl('png|jpeg|webp').optional(),
   referenceMode: z.enum(RENDER_REFERENCE_MODES).default('scene'),
+  source: z.enum(RENDER_SOURCES).default('screenshot'),
   aspect: z.enum(RENDER_ASPECTS).default('1:1'),
   style: z.enum(RENDER_STYLES).optional(),
   hint: z.string().max(2000).optional(),

@@ -11,6 +11,7 @@ import {
 } from '../src/core/render/prompt'
 import type { RenderMaterialUse } from '../src/core/render/prompt'
 import { ConfigValidationError } from '../src/core/errors'
+import { buildRenderRequest } from '../lib/renderPanelUi'
 
 const catalog = SEED_CATALOG
 const cabinetOf = (id: string): CabinetConfig => templateToCabinet(findTemplate(id)!, catalog)
@@ -87,6 +88,25 @@ describe('промпт', () => {
     }
   })
 
+  it('source=pathtrace: дәл рендер — тек фотореализм, геометрия/түс/толтыру өзгермейді', () => {
+    const exact = buildRenderPrompt({ ...base, source: 'pathtrace', staging: ['wardrobe'], style: 'loft' }).prompt
+    expect(exact).toContain('exact physically-based render')
+    expect(exact).toContain('EXACTLY')
+    expect(exact).toContain('Only add photorealism')
+    expect(exact).toContain('Do not add any new furniture')
+    expect(exact).not.toContain('60–70% full')
+    expect(exact).not.toContain('Interior style')
+    expect(exact).not.toContain('Turn image 1 into')
+    expect(exact).toContain('No people')
+    // Материал тізімі сақталады: түстер бұрынғыдай нақты.
+    expect(exact).toContain('#eeece7')
+  })
+
+  it('source әдепкісі скриншот: промпт өзгермейді', () => {
+    expect(buildRenderPrompt({ ...base, source: 'screenshot' }).prompt).toBe(buildRenderPrompt(base).prompt)
+    expect(buildRenderPrompt(base).prompt).toContain('Geometry is fixed')
+  })
+
   it('камера эталоны: екінші сурет ТЕК ракурс үшін', () => {
     expect(buildRenderPrompt(base).prompt).not.toContain('image 2')
     const { prompt } = buildRenderPrompt({ ...base, reference: 'cameraReference' })
@@ -155,4 +175,22 @@ describe('рендер бағасы', () => {
     const fractional = (() => { try { readRenderCostRates({ RENDER_COST_TIYN_PER_IMAGE: '1.5' }) } catch (e) { return e } })()
     expect((fractional as ConfigValidationError).field).toBe('RENDER_COST_TIYN_PER_IMAGE')
   })
+})
+
+describe('сұрау схемасы: source', () => {
+  const image = 'data:image/png;base64,iVBORw0KGgo='
+  it('әдепкі screenshot, pathtrace қабылданады, бөтен мән — жоқ', () => {
+    expect(RenderRequestSchema.parse({ image }).source).toBe('screenshot')
+    expect(RenderRequestSchema.parse({ image, source: 'pathtrace' }).source).toBe('pathtrace')
+    expect(RenderRequestSchema.safeParse({ image, source: 'other' }).success).toBe(false)
+  })
+})
+
+it('buildRenderRequest: source берілсе жіберіледі, әйтпесе өріс жоқ', () => {
+  const input = { image: 'data:image/png;base64,iVBORw0KGgo=', reference: null, aspect: '1:1' as const, style: 'modern' as const,
+    hint: '', panels: [], cabinets: [], catalog: SEED_CATALOG, projectId: 'p' }
+  expect(buildRenderRequest(input)).not.toHaveProperty('source')
+  const request = buildRenderRequest({ ...input, source: 'pathtrace' })
+  expect(request.source).toBe('pathtrace')
+  expect(RenderRequestSchema.safeParse(request).success).toBe(true)
 })

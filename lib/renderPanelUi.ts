@@ -1,5 +1,5 @@
 import { renderMaterialsFromPanels, renderStagingOf } from '@/src/core/render/prompt'
-import type { RenderAspect, RenderStyle } from '@/src/core/render/prompt'
+import type { RenderAspect, RenderSource, RenderStyle } from '@/src/core/render/prompt'
 import type { CabinetConfig, Catalog, Panel } from '@/src/core/types'
 
 type Input = {
@@ -12,6 +12,8 @@ type Input = {
   cabinets: CabinetConfig[]
   catalog: Catalog
   projectId: string
+  /** Кіріс суреттің көзі; әдепкі — тірі скриншот. */
+  source?: RenderSource
 }
 
 /** Project data is read from the same Panel[] used by the cut list. */
@@ -21,6 +23,7 @@ export function buildRenderRequest(input: Input) {
     aspect: input.aspect,
     referenceMode: input.reference ? 'cameraReference' as const : 'scene' as const,
     ...(input.reference ? { reference: input.reference } : {}),
+    ...(input.source ? { source: input.source } : {}),
     style: input.style,
     hint: input.hint,
     materials: renderMaterialsFromPanels(input.panels, input.catalog),

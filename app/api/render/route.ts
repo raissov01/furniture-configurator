@@ -18,7 +18,8 @@
  * ал ережелер мәтінін тек сервер жазады.
  *
  * Дене (`RenderRequestSchema`): image (PNG data URL), aspect (1:1 | 16:9 |
- * 3:4 | 9:16), referenceMode (scene | cameraReference) + reference (бөлме
+ * 3:4 | 9:16), source (screenshot | pathtrace: дәл рендерді ЖИ тек фотореалистік
+ * етеді), referenceMode (scene | cameraReference) + reference (бөлме
  * фотосы), style, hint, materials, staging, projectId. Жауап: image, frame
  * (size + crop), usage, cost (тиын, баптау болса), history (аккаунт пен
  * projectId болса сақталған жазба).
@@ -93,6 +94,7 @@ export async function POST(request: Request): Promise<Response> {
     staging: body.staging,
     aspect: body.aspect,
     reference: body.referenceMode,
+    source: body.source,
     style: body.style,
     hint: body.hint?.slice(0, RENDER_HINT_MAX),
   })
