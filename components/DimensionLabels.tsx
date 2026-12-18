@@ -4,6 +4,7 @@
 
 import { Html } from '@react-three/drei'
 import type { CabinetConfig } from '@/src/core/index'
+import { PATHTRACE_HIDE_USERDATA } from '@/src/core/render/pathtrace'
 import { dimensionLabelPositions } from '@/lib/dimensionLabelPlacement'
 
 function Label({ position, text }: { position: [number, number, number]; text: string }) {
@@ -20,10 +21,10 @@ export function DimensionLabels({ cabinet }: { cabinet: CabinetConfig }) {
   const { height: H, width: W, depth: D } = cabinet
   const positions = dimensionLabelPositions(H, W, D)
   return (
-    <>
+    <group userData={PATHTRACE_HIDE_USERDATA}>
       <Label position={positions.height} text={`${H} (H)`} />
       <Label position={positions.width} text={`${W} (W)`} />
       <Label position={positions.depth} text={`${D} (D)`} />
-    </>
+    </group>
   )
 }

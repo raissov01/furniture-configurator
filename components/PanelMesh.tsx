@@ -16,6 +16,7 @@ import { grainTexture } from '@/lib/grainTexture'
 import { ambientOcclusionTexture, boxGrainUAxis, decorTexture, grainRotation, normalTexture, type GrainUVAxis } from '@/lib/decorTexture'
 import { materialRenderKey, resolveMaterialLook } from '@/lib/materialLook'
 import { selectionHandlePositions } from '@/lib/selectionHandles'
+import { PATHTRACE_HIDE_USERDATA } from '@/src/core/render/pathtrace'
 import { BoxGeometry, EdgesGeometry, LineBasicMaterial, Path, Shape } from 'three'
 import { cutOrigin, cutoutBounds, isWidthBevel, mergeSettings, panelExtents, rotationFor } from '@/src/core/index'
 import { polygonShape } from '@/lib/f32PolygonShape'
@@ -56,7 +57,7 @@ const NEUTRAL = '#b8b4ac'
 const CLICK_SLOP = 6
 
 function SelectionHandles({ size, cornerOrigin = false }: { size: { x: number; y: number; z: number }; cornerOrigin?: boolean }) {
-  return <group data-testid="selection-handles">
+  return <group data-testid="selection-handles" userData={PATHTRACE_HIDE_USERDATA}>
     {selectionHandlePositions(size, cornerOrigin).map((point, index) => <mesh key={index} position={point} renderOrder={20}>
       <boxGeometry args={[10, 10, 10]} />
       <meshBasicMaterial color="#0878c9" depthTest={false} />
@@ -698,7 +699,7 @@ export function PanelMesh({
    * бөлектеу онда жоғалады. Сондықтан таңдалған детальдің ҚЫРЫ сызылады, ол
    * кез келген декордың үстінен көрінеді.
    */
-  const outline = isSelected && !classicScene.classic ? <Edges color="#0878c9" lineWidth={2.5} /> : null
+  const outline = isSelected && !classicScene.classic ? <Edges color="#0878c9" lineWidth={2.5} userData={PATHTRACE_HIDE_USERDATA} /> : null
   // Шыны фасад: мөлдір әйнек + әрқашан көрінетін ЖИЕК (рама). Тұтас панельдей
   // емес, ішін көрсетеді — qdesign-дегі шыны есіктер сияқты.
   const isGlass = panel.glass === true
@@ -769,7 +770,7 @@ export function PanelMesh({
             />
           )}
           {outline}
-          {xray && !isSelected ? <Edges color="#586574" lineWidth={1} /> : null}
+          {xray && !isSelected ? <Edges color="#586574" lineWidth={1} userData={PATHTRACE_HIDE_USERDATA} /> : null}
           {isSelected && !classicScene.classic && <SelectionHandles size={{ x: panel.finishedLength, y: panel.finishedWidth, z: thickness }} cornerOrigin={Boolean(shape)} />}
         </mesh>
         {/* Канондық кеңістік (ұзындық/ен/қалыңдық, бұрылусыз) — дәл осы
@@ -848,7 +849,7 @@ export function PanelMesh({
         />
       )}
       {/* Шыны есіктің рамасы әрқашан көрінеді. */}
-      {isGlass ? <Edges color="#5b5147" lineWidth={2} /> : null}
+      {isGlass ? <Edges color="#5b5147" lineWidth={2} userData={PATHTRACE_HIDE_USERDATA} /> : null}
       {outline}
       {isSelected && !classicScene.classic && <SelectionHandles size={extents} />}
       {(xray || quality !== 'low') && !isGlass && !isSelected

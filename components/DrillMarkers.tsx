@@ -3,6 +3,7 @@
 /** Бір панельдегі тесіктер мақсаты бойынша инстанстарға бірігеді. */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Html } from '@react-three/drei'
+import { PATHTRACE_HIDE_USERDATA } from '@/src/core/render/pathtrace'
 import { useThree } from '@react-three/fiber'
 import { Object3D, Vector3 } from 'three'
 import type { InstancedMesh } from 'three'
@@ -63,6 +64,6 @@ export function DrillMarkers({ markers, dimmed = false, xray = false }: {
   xray?: boolean
 }) {
   const groups = useMemo(() => markerGroups(markers), [markers])
-  return <>{groups.map((group) => <PurposeMarkers key={group.purpose}
-    purpose={group.purpose} markers={group.markers} dimmed={dimmed} xray={xray} />)}</>
+  return <group userData={PATHTRACE_HIDE_USERDATA}>{groups.map((group) => <PurposeMarkers key={group.purpose}
+    purpose={group.purpose} markers={group.markers} dimmed={dimmed} xray={xray} />)}</group>
 }

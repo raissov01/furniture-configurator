@@ -14,6 +14,9 @@
  */
 export const PATHTRACE_HIDE_KEY = 'pathtraceHide'
 
+/** Дайын `userData` мәні: JSX-те әр рендерде жаңа объект жасамау үшін ортақ тұрақты. */
+export const PATHTRACE_HIDE_USERDATA: Readonly<Record<string, unknown>> = { [PATHTRACE_HIDE_KEY]: true }
+
 /**
  * Сапа деңгейлері: үлгі (sample) саны. Әр үлгі — пиксельге бір кездейсоқ
  * сәуле; саны көбейген сайын шу азаяды, бірақ уақыт сызықты өседі.

@@ -26,6 +26,7 @@ import { getXrStore } from '@/lib/xr'
 import { ApplianceMesh } from '@/components/ApplianceMesh'
 import { FillingMesh } from '@/components/FillingMesh'
 import { DimensionLabels } from '@/components/DimensionLabels'
+import { PATHTRACE_HIDE_USERDATA } from '@/src/core/render/pathtrace'
 import { shouldRenderDimensions } from '@/lib/sceneDimensionVisibility'
 import { PanelMesh } from '@/components/PanelMesh'
 import { CameraHeadlight, ClassicCeiling, CulledFace, SchematicRoom, SelectionHandles2D } from '@/components/ClassicRoom'
@@ -1190,7 +1191,7 @@ function Silhouette({ height, x, z }: { height: number; x: number; z: number }) 
   })
 
   return (
-    <mesh ref={ref} position={[x, size.height / 2, z]}>
+    <mesh ref={ref} position={[x, size.height / 2, z]} userData={PATHTRACE_HIDE_USERDATA}>
       <planeGeometry args={[size.width, size.height]} />
       {/* `transparent` + `depthWrite=false`: силуэттің мөлдір бөлігі
           артындағы шкафты жасырмауы керек. */}
@@ -1741,7 +1742,7 @@ export default function Scene({
             </group>
           ))}
           <Suspense fallback={null}>{annotations.map((annotation) => (
-            <group key={annotation.nodeId} position={[annotation.pose.position.x, annotation.pose.position.y, annotation.pose.position.z]}
+            <group key={annotation.nodeId} userData={PATHTRACE_HIDE_USERDATA} position={[annotation.pose.position.x, annotation.pose.position.y, annotation.pose.position.z]}
               rotation={[0, annotation.pose.rotationY * Math.PI / 180, 0]}>
               <Billboard>
                 <Text font="/fonts/DejaVuSans-subset.ttf" fontSize={annotation.fontSize} color={annotation.color} anchorX="center" anchorY="middle"
@@ -1773,11 +1774,12 @@ export default function Scene({
           />
         ) : null}
         {/* Көлеңке ұстағыш: тек көлеңке көрінеді, әйтпесе мөлдір (еденді боямайды). */}
-        {classic ? null : <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]} receiveShadow>
+        {classic ? null : <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.001, 0]} receiveShadow userData={PATHTRACE_HIDE_USERDATA}>
           <planeGeometry args={[40, 40]} />
           <shadowMaterial transparent opacity={0.28} />
         </mesh>}
         {classic ? null : <Grid
+          userData={PATHTRACE_HIDE_USERDATA}
           args={[10, 10]}
           position={[0, -0.005, 0]}
           cellSize={0.1}
