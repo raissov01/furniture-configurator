@@ -73,7 +73,12 @@
     "react-dom": "^19.2.8",
     "sharp": "0.35.3",
     "three": "^0.185.1",
+    "three-gpu-pathtracer": "0.0.27",
+    "three-mesh-bvh": "0.9.18",
     "zod": "^4.4.3",
     "zustand": "^5.0.15"
+  },
+  "overrides": {
+    "three-mesh-bvh": "0.9.18"
   }
 }
