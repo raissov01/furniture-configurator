@@ -158,17 +158,21 @@ describe('PATHTRACE_HIDE_USERDATA', () => {
 })
 
 describe('pathtraceFloorPlan', () => {
-  const box = { min: { x: 1, y: 0.1, z: 2 }, max: { x: 3, y: 2.5, z: 4 } }
+  const box = { min: { x: 1, y: -0.05, z: 2 }, max: { x: 3, y: 2.5, z: 4 } }
   it('нақты еден бар — қосымша еден жоқ', () => {
     expect(pathtraceFloorPlan({ hasRealFloor: true, box })).toBeNull()
   })
   it('еден жоқ — жиһаз табанында, габарит центрінде, үлкен мат жазықтық', () => {
     const plan = pathtraceFloorPlan({ hasRealFloor: false, box })!
-    expect(plan.y).toBe(0.1)
+    expect(plan.y).toBe(-0.05)
     expect(plan.centre).toEqual({ x: 2, z: 3 })
     expect(plan.size).toBeGreaterThanOrEqual(30)
     expect(plan.metalness).toBe(0)
     expect(plan.roughness).toBeGreaterThanOrEqual(0.9)
+  })
+  it('тек ілмелі шкаф (габарит ауада) — еден бәрібір y=0-де, ауада емес', () => {
+    const wallOnly = { min: { x: 0, y: 1.4, z: 0 }, max: { x: 2, y: 2.1, z: 0.3 } }
+    expect(pathtraceFloorPlan({ hasRealFloor: false, box: wallOnly })!.y).toBe(0)
   })
   it('бос/жарамсыз габарит — null', () => {
     const inf = Number.POSITIVE_INFINITY

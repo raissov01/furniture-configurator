@@ -217,7 +217,9 @@ export function pathtraceFloorPlan(input: { hasRealFloor: boolean; box: Pathtrac
   const values = [min.x, min.y, min.z, max.x, max.y, max.z]
   if (!values.every(Number.isFinite) || max.x < min.x || max.y < min.y || max.z < min.z) return null
   return {
-    y: min.y,
+    // Сахнада тек ілмелі шкаф болса, габарит ауада басталады: еден бәрібір y=0-де
+    // (бөлменің еден деңгейі), сондықтан жиһаздың астынан жоғары көтерілмейді.
+    y: Math.min(min.y, 0),
     centre: { x: (min.x + max.x) / 2, z: (min.z + max.z) / 2 },
     size: FLOOR_SIZE,
     color: FLOOR_COLOR,

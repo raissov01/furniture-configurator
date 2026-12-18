@@ -200,12 +200,12 @@ describe('buildPathtraceScene: фон мен еден', () => {
     expect(live.background).toBeNull()
   })
 
-  it('еден белгісі жоқ — қосымша еден жиһаз табанында, тірі сахна өзгермейді', () => {
+  it('еден белгісі жоқ — қосымша еден бөлме еденінде (y=0), тірі сахна өзгермейді', () => {
     const live = furnitureScene()
     const built = buildPathtraceScene(live, new PerspectiveCamera(), size)
     expect(built.floor).not.toBeNull()
     expect(built.scene.children).toContain(built.floor)
-    expect(built.floor!.position.y).toBeCloseTo(0.5, 5) // бокс 1×1×1, орталығы y=1 → төменгі шеті 0.5
+    expect(built.floor!.position.y).toBeCloseTo(0, 5) // бокс 1×1×1, төменгі шеті 0.5 (ауада) → еден бәрібір y=0
     expect(live.children).toHaveLength(1)
   })
 
