@@ -9,7 +9,7 @@
  * алдында цех оны деталировкамен салыстыруы керек.
  */
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { t as tr } from '@/lib/i18n'
 import { Button, Field } from '@/components/ui'
 import { useConfigurator } from '@/store/configurator'
@@ -52,6 +52,8 @@ export function RenderPanel({ panels, cabinets }: { panels: Panel[]; cabinets: C
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<'render' | 'material' | 'lights'>('render')
   // Әдепкі — дәл (тегін) фото; ИИ — ақылы әрі кескінді «болжайды».
+  // Күй (busy) келесі рендерге дейін жаңармауы мүмкін: қосарлы төлем болмауы үшін ref-қорғаныс.
+  const inFlight = useRef(false)
   const [mode, setMode] = useState<'photo' | 'ai'>('photo')
   const catalog = useConfigurator((s) => s.catalog)
   const projectId = useConfigurator((s) => `${s.root.id}:${s.projectName}`.slice(0, 120))
@@ -71,6 +73,8 @@ export function RenderPanel({ panels, cabinets }: { panels: Panel[]; cabinets: C
 
   // `exact` берілсе — кіріс тірі скриншот емес, дайын дәл фото (гибрид «Доработать ИИ»).
   const run = async (exact?: string) => {
+    if (inFlight.current) return
+    inFlight.current = true
     setBusy(true)
     setError(null)
     try {
@@ -86,7 +90,7 @@ export function RenderPanel({ panels, cabinets }: { panels: Panel[]; cabinets: C
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(buildRenderRequest({ image: shot, hint, style: style as 'scandinavian' | 'modern' | 'loft' | 'classic',
-          aspect, reference, panels, cabinets, catalog, projectId, ...(exact ? { source: 'pathtrace' as const } : {}) })),
+          aspect, reference: exact ? null : reference, panels, cabinets, catalog, projectId, ...(exact ? { source: 'pathtrace' as const } : {}) })),
       })
       const data = (await res.json()) as { image?: string; error?: string; cost?: { tiyn: number } | null;
         frame?: { crop: { x: number; y: number; width: number; height: number } }; history?: HistoryRecord | null }
@@ -100,6 +104,7 @@ export function RenderPanel({ panels, cabinets }: { panels: Panel[]; cabinets: C
     } catch (e) {
       setError(e instanceof Error ? e.message : tr('Не получилось'))
     } finally {
+      inFlight.current = false
       setBusy(false)
     }
   }
@@ -171,7 +176,7 @@ export function RenderPanel({ panels, cabinets }: { panels: Panel[]; cabinets: C
         {/* Жасырылады, бірақ жойылмайды: режим/қойынды ауысқанда сессия фотолары мен жүріп жатқан рендер сақталады.
             Терезе жабылса, бүкіл панель жойылып, рендер тоқтайды. */}
         <div hidden={!(tab === 'render' && mode === 'photo')}>
-          <PathtracePanel onUseAi={() => setMode('ai')} onRefine={(dataUrl) => { setMode('ai'); void run(dataUrl) }} />
+          <PathtracePanel refineDisabled={busy} onUseAi={() => setMode('ai')} onRefine={(dataUrl) => { setMode('ai'); void run(dataUrl) }} />
         </div>
         {tab === 'render' && mode === 'ai' ? <>
 

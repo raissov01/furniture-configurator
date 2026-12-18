@@ -57,11 +57,13 @@ function writeViewState(view: PathtraceViewState): void {
   s.setShowDimensions(view.showDimensions)
 }
 
-export function PathtracePanel({ onUseAi, onRefine }: {
+export function PathtracePanel({ onUseAi, onRefine, refineDisabled = false }: {
   /** «Перейти к ИИ-рендеру»: құрылғы фотоны қолдамаса. */
   onUseAi: () => void
   /** «Доработать ИИ»: дайын PNG (data URL) ИИ-ге жіберіледі. */
   onRefine: (dataUrl: string) => void
+  /** ИИ-сұрау жүріп жатса «Доработать ИИ» өшеді (қайта төлемеу үшін). */
+  refineDisabled?: boolean
 }) {
   const [support, setSupport] = useState<PathtraceSupport | null>(null)
   const [mobile, setMobile] = useState(false)
@@ -77,6 +79,7 @@ export function PathtracePanel({ onUseAi, onRefine }: {
   const abortRef = useRef<AbortController | null>(null)
   const urlsRef = useRef<string[]>([])
   const nextId = useRef(1)
+  const mountedRef = useRef(true)
 
   // Құрылғы тексеруі тек клиентте (SSR-да canvas жоқ).
   useEffect(() => {
@@ -86,6 +89,10 @@ export function PathtracePanel({ onUseAi, onRefine }: {
   }, [])
 
   // Жойылғанда: рендерді тоқтату және барлық object URL-ды босату.
+  useEffect(() => {
+    mountedRef.current = true
+    return () => { mountedRef.current = false }
+  }, [])
   useEffect(() => () => {
     abortRef.current?.abort()
     for (const url of urlsRef.current) URL.revokeObjectURL(url)
@@ -112,9 +119,10 @@ export function PathtracePanel({ onUseAi, onRefine }: {
     const controller = new AbortController()
     abortRef.current = controller
 
-    const { clean, restore } = pathtraceCleanState(readViewState())
-    let restored = false
-    const restoreView = () => { if (!restored) { restored = true; writeViewState(restore) } }
+    // Бастапқы күй `prepare` ішінде (кезек келгенде) алынады: алдыңғы жүріс әлі тазалап
+    // тұрса, оның тазаланған күйін «бастапқы» деп алып қоймау үшін.
+    let restore: PathtraceViewState | null = null
+    const restoreView = () => { if (restore) { const view = restore; restore = null; writeViewState(view) } }
     try {
       await nextFrames(2) // жаңа canvas DOM-ға түссін
       const canvas = canvasRef.current
@@ -122,13 +130,17 @@ export function PathtracePanel({ onUseAi, onRefine }: {
       const result = await startPathtrace({
         context, canvas, targetSamples, support: supportOk, signal: controller.signal,
         prepare: async () => {
-          writeViewState(clean)
+          const snapshot = pathtraceCleanState(readViewState())
+          restore = snapshot.restore
+          writeViewState(snapshot.clean)
           context.invalidate()
           await nextFrames(2) // React өзгерісті коммиттесін, сосын сахна көшіріледі
         },
         onBaked: restoreView,
-        onProgress: (done) => { setStatus('running'); setSamples(done) },
+        onProgress: (done) => { if (mountedRef.current) { setStatus('running'); setSamples(done) } },
       })
+      // Терезе жабылған: cleanup өтіп кетті, object URL жасасақ — ол ешқашан босатылмайды.
+      if (!mountedRef.current) return
       const url = URL.createObjectURL(result.blob)
       urlsRef.current.push(url)
       const photo: Photo = { id: nextId.current++, url, blob: result.blob, samples: result.samples, stopped: result.stopped }
@@ -143,11 +155,13 @@ export function PathtracePanel({ onUseAi, onRefine }: {
       setCurrentId(photo.id)
     } catch (cause) {
       // Тоқтату — қате емес; қалғаны пайдаланушыға көрсетіледі.
-      if (!isPathtraceAbort(cause)) setError(cause instanceof Error ? cause.message : tr('Не удалось сделать фото'))
+      if (!isPathtraceAbort(cause) && mountedRef.current) setError(cause instanceof Error ? cause.message : tr('Не удалось сделать фото'))
     } finally {
       restoreView()
-      abortRef.current = null
-      setStatus('idle')
+      if (mountedRef.current) {
+        abortRef.current = null
+        setStatus('idle')
+      }
     }
   }, [supportOk, busy, qualityId])
 
@@ -203,7 +217,7 @@ export function PathtracePanel({ onUseAi, onRefine }: {
         {current && !busy ? <>
           <a className="rounded-md border border-neutral-300 px-2.5 py-1.5 text-xs font-medium dark:border-neutral-700"
             href={current.url} download="photo.png">{tr('Скачать PNG')}</a>
-          <Button onClick={() => void refine()}>{tr('Доработать ИИ')}</Button>
+          <Button disabled={refineDisabled} onClick={() => void refine()}>{tr('Доработать ИИ')}</Button>
         </> : null}
       </div>
 
