@@ -135,7 +135,7 @@ const WINDOW_HEIGHT_RATIO = 0.7
  * Қарқындылық ауданға және қашықтықтың квадратына қарай масштабталады,
  * сонда жиһаз өлшеміне қарамай жарықтану шамалас: E ~ I·A/d².
  */
-const WINDOW_EXPOSURE = 2.2
+const WINDOW_EXPOSURE = 1.4 // 2.2 болғанда ақ ЛДСП фасадтар жанып, жалпақ көрінді: ~36% азайтылды
 
 /**
  * Жиһаз габариты (метр) бойынша жұмсақ «терезе» (тікбұрышты аудандық жарық)
@@ -177,5 +177,51 @@ export function pathtraceCleanState(state: PathtraceViewState): { clean: Pathtra
   return {
     clean: { xray: false, viewMode: 'solid', showDrilling: false, selected: null, showDimensions: false },
     restore: { ...state },
+  }
+}
+
+/**
+ * Нақты бөлме едені мешіне қойылатын `userData` жалауы. Еденді «болжап»
+ * табудың орнына (аты, өлшемі) айқын белгі: болжам қате болса, не еден
+ * екі рет салынады (z-fighting), не мүлде жоқ болып, жиһаз ауада қалқиды.
+ */
+export const PATHTRACE_FLOOR_KEY = 'pathtraceFloor'
+export const PATHTRACE_FLOOR_USERDATA: Readonly<Record<string, unknown>> = Object.freeze({ [PATHTRACE_FLOOR_KEY]: true })
+
+/** Тірі фон `Color` болмаса (классикалық режимде) — бейтарап ашық студия түсі, `--p100-canvas` әдепкісімен бірдей. */
+export const PATHTRACE_BACKGROUND_FALLBACK = '#eceae6'
+
+/** Фото-еден: бөлме жоқ болғанда жиһаздың астына төселетін үлкен мат жазықтық. */
+const FLOOR_SIZE = 30 // метр: камера қандай алыс болса да, көкжиекке дейін жетеді
+const FLOOR_COLOR = '#d9d4cc' // ашық жылы сұр
+const FLOOR_ROUGHNESS = 0.9 // мат: айна сияқты шағылыспасын
+const FLOOR_METALNESS = 0
+
+export type PathtraceFloorPlan = {
+  /** Еденнің биіктігі = жиһаз габаритінің төменгі шеті, метр. */
+  y: number
+  centre: { x: number; z: number }
+  size: number
+  color: string
+  roughness: number
+  metalness: number
+}
+
+/**
+ * Фото үшін қосымша еден керек пе. Нақты еден бар болса — `null` (қайта салмаймыз),
+ * габарит бос/жарамсыз болса — `null` (қайда қоярымыз белгісіз).
+ */
+export function pathtraceFloorPlan(input: { hasRealFloor: boolean; box: PathtraceBox }): PathtraceFloorPlan | null {
+  if (input.hasRealFloor) return null
+  const { min, max } = input.box
+  const values = [min.x, min.y, min.z, max.x, max.y, max.z]
+  if (!values.every(Number.isFinite) || max.x < min.x || max.y < min.y || max.z < min.z) return null
+  return {
+    y: min.y,
+    centre: { x: (min.x + max.x) / 2, z: (min.z + max.z) / 2 },
+    size: FLOOR_SIZE,
+    color: FLOOR_COLOR,
+    roughness: FLOOR_ROUGHNESS,
+    metalness: FLOOR_METALNESS,
   }
 }

@@ -4,7 +4,7 @@ import {
   MeshStandardMaterial, OrthographicCamera, PerspectiveCamera, PlaneGeometry, Scene, ShaderMaterial, ShadowMaterial, Vector3,
 } from 'three'
 import { buildPathtraceScene, cloneCamera, cloneVisible, syncLightTargets, toPathtraceNode } from '../lib/pathtraceScene'
-import { PATHTRACE_HIDE_USERDATA } from '../src/core/render/pathtrace'
+import { PATHTRACE_BACKGROUND_FALLBACK, PATHTRACE_FLOOR_USERDATA, PATHTRACE_HIDE_USERDATA } from '../src/core/render/pathtrace'
 import type { Light } from 'three'
 
 const box = new BoxGeometry(1, 1, 1)
@@ -177,5 +177,53 @@ describe('buildPathtraceScene', () => {
   })
   it('бос сахнада терезе жарығы жоқ', () => {
     expect(buildPathtraceScene(new Scene(), new PerspectiveCamera(), { width: 10, height: 10 }).windowLight).toBeNull()
+  })
+})
+
+describe('buildPathtraceScene: фон мен еден', () => {
+  const furnitureScene = () => {
+    const live = new Scene()
+    const furniture = new Group()
+    furniture.name = 'ar-furniture'
+    const mesh = new Mesh(box, standard())
+    mesh.position.set(0, 1, 0)
+    furniture.add(mesh)
+    live.add(furniture)
+    return live
+  }
+  const size = { width: 100, height: 50 }
+
+  it('Color емес фон — бейтарап студия түсі', () => {
+    const live = furnitureScene() // background = null
+    const built = buildPathtraceScene(live, new PerspectiveCamera(), size)
+    expect((built.scene.background as Color).getHexString()).toBe(PATHTRACE_BACKGROUND_FALLBACK.slice(1))
+    expect(live.background).toBeNull()
+  })
+
+  it('еден белгісі жоқ — қосымша еден жиһаз табанында, тірі сахна өзгермейді', () => {
+    const live = furnitureScene()
+    const built = buildPathtraceScene(live, new PerspectiveCamera(), size)
+    expect(built.floor).not.toBeNull()
+    expect(built.scene.children).toContain(built.floor)
+    expect(built.floor!.position.y).toBeCloseTo(0.5, 5) // бокс 1×1×1, орталығы y=1 → төменгі шеті 0.5
+    expect(live.children).toHaveLength(1)
+  })
+
+  it('белгіленген нақты еден көшірмеде бар — қосымша еден жоқ', () => {
+    const live = furnitureScene()
+    const room = new Mesh(new PlaneGeometry(4, 4), standard())
+    room.userData = { ...PATHTRACE_FLOOR_USERDATA }
+    live.add(room)
+    const built = buildPathtraceScene(live, new PerspectiveCamera(), size)
+    expect(built.floor).toBeNull()
+  })
+
+  it('еден жалауы бар, бірақ жасырын (көшірмеге түспеген) — қосымша еден қосылады', () => {
+    const live = furnitureScene()
+    const room = new Mesh(new PlaneGeometry(4, 4), standard())
+    room.userData = { ...PATHTRACE_FLOOR_USERDATA }
+    room.visible = false
+    live.add(room)
+    expect(buildPathtraceScene(live, new PerspectiveCamera(), size).floor).not.toBeNull()
   })
 })

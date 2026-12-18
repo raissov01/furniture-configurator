@@ -6,10 +6,12 @@
  */
 
 import {
-  Box3, Color, Group, Light, Mesh, Object3D, OrthographicCamera, PerspectiveCamera, RectAreaLight, Scene, Vector3,
+  Box3, Color, Group, Light, Mesh, MeshStandardMaterial, Object3D, PlaneGeometry, OrthographicCamera, PerspectiveCamera, RectAreaLight, Scene, Vector3,
 } from 'three'
 import type { Camera, DirectionalLight, InstancedMesh, Material, SpotLight } from 'three'
-import { pathtraceWindowLight, shouldHideForPathtrace } from '@/src/core/render/pathtrace'
+import {
+  PATHTRACE_BACKGROUND_FALLBACK, PATHTRACE_FLOOR_KEY, pathtraceFloorPlan, pathtraceWindowLight, shouldHideForPathtrace,
+} from '@/src/core/render/pathtrace'
 import type { PathtraceNode } from '@/src/core/render/pathtrace'
 
 /** Жиһаз тобының аты — AR экспорты да осыны қолданады (`components/Scene.tsx`). */
@@ -135,14 +137,17 @@ export function cloneCamera(live: Camera, width: number, height: number): Camera
   return camera
 }
 
-export type PathtraceScene = { scene: Scene; camera: Camera; windowLight: RectAreaLight | null }
+export type PathtraceScene = { scene: Scene; camera: Camera; windowLight: RectAreaLight | null; floor: Mesh | null }
 
 /** Рендерер керек емес бөлік: көшірме сахна + камера + терезе жарығы (орта текстурасы кейін қосылады). */
 export function buildPathtraceScene(liveScene: Scene, liveCamera: Camera, size: { width: number; height: number }): PathtraceScene {
   const scene = new Scene()
   const pairs: [Light, Light][] = []
   cloneVisible(liveScene, scene, pairs)
-  if (liveScene.background instanceof Color) scene.background = liveScene.background.clone()
+  // Классикалық режимде тірі фон `Color` емес (фото қара болды): бейтарап студия түсіне түсеміз.
+  scene.background = liveScene.background instanceof Color
+    ? liveScene.background.clone()
+    : new Color(PATHTRACE_BACKGROUND_FALLBACK)
   scene.updateMatrixWorld(true)
   syncLightTargets(pairs)
 
@@ -158,5 +163,21 @@ export function buildPathtraceScene(liveScene: Scene, liveCamera: Camera, size: 
     scene.add(windowLight)
     windowLight.updateMatrixWorld(true)
   }
-  return { scene, camera: cloneCamera(liveCamera, size.width, size.height), windowLight }
+
+  // Еден: нақты бөлме еденінде жалау болса қосымша салмаймыз (z-fighting). Классикалық
+  // сызбада бөлме тек тор (оны жасырамыз), сондықтан жиһаз ауада қалқып, көлеңкесіз болар еді.
+  let hasRealFloor = false
+  scene.traverse((object) => { if (object.userData[PATHTRACE_FLOOR_KEY] === true) hasRealFloor = true })
+  const plan = pathtraceFloorPlan({ hasRealFloor, box })
+  let floor: Mesh | null = null
+  if (plan) {
+    floor = new Mesh(new PlaneGeometry(plan.size, plan.size),
+      new MeshStandardMaterial({ color: plan.color, roughness: plan.roughness, metalness: plan.metalness }))
+    floor.rotation.x = -Math.PI / 2
+    floor.position.set(plan.centre.x, plan.y, plan.centre.z)
+    floor.receiveShadow = true
+    scene.add(floor)
+    floor.updateMatrixWorld(true)
+  }
+  return { scene, camera: cloneCamera(liveCamera, size.width, size.height), windowLight, floor }
 }

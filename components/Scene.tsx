@@ -26,7 +26,7 @@ import { getXrStore } from '@/lib/xr'
 import { ApplianceMesh } from '@/components/ApplianceMesh'
 import { FillingMesh } from '@/components/FillingMesh'
 import { DimensionLabels } from '@/components/DimensionLabels'
-import { PATHTRACE_HIDE_USERDATA } from '@/src/core/render/pathtrace'
+import { PATHTRACE_FLOOR_USERDATA, PATHTRACE_HIDE_USERDATA } from '@/src/core/render/pathtrace'
 import { shouldRenderDimensions } from '@/lib/sceneDimensionVisibility'
 import { PanelMesh } from '@/components/PanelMesh'
 import { CameraHeadlight, ClassicCeiling, CulledFace, SchematicRoom, SelectionHandles2D } from '@/components/ClassicRoom'
@@ -995,7 +995,8 @@ function RoomShell({ room, walk, entries, classicLook = null, gridColor = '#eed2
   return (
     <group>
       {/* Еден торлы Grid-тен сәл жоғары: әйтпесе екеуі бір жазықтықта жыпылықтайды. */}
-      <mesh position={[room.width / 2, 2, room.depth / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh position={[room.width / 2, 2, room.depth / 2]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow
+        userData={PATHTRACE_FLOOR_USERDATA}>
         <planeGeometry args={[room.width, room.depth]} />
         <meshStandardMaterial color={look.color} map={floorMap} roughness={0.75} />
       </mesh>

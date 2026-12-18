@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  PATHTRACE_HIDE_KEY, PATHTRACE_HIDE_USERDATA, PATHTRACE_QUALITIES, clampPathtraceSamples, pathtraceCleanState, pathtraceOutputSize,
-  pathtraceProgress, pathtraceSupport, pathtraceWindowLight, shouldHideForPathtrace,
+  PATHTRACE_FLOOR_KEY, PATHTRACE_FLOOR_USERDATA, PATHTRACE_HIDE_KEY, PATHTRACE_HIDE_USERDATA, PATHTRACE_QUALITIES, clampPathtraceSamples, pathtraceCleanState, pathtraceOutputSize,
+  pathtraceFloorPlan, pathtraceProgress, pathtraceSupport, pathtraceWindowLight, shouldHideForPathtrace,
 } from '../src/core/render/pathtrace'
 import type { PathtraceNode } from '../src/core/render/pathtrace'
 
@@ -154,5 +154,29 @@ describe('PATHTRACE_HIDE_USERDATA', () => {
   it('қатырылған: ортақ объектіні кездейсоқ бүлдіруге болмайды', () => {
     expect(Object.isFrozen(PATHTRACE_HIDE_USERDATA)).toBe(true)
     expect(PATHTRACE_HIDE_USERDATA[PATHTRACE_HIDE_KEY]).toBe(true)
+  })
+})
+
+describe('pathtraceFloorPlan', () => {
+  const box = { min: { x: 1, y: 0.1, z: 2 }, max: { x: 3, y: 2.5, z: 4 } }
+  it('нақты еден бар — қосымша еден жоқ', () => {
+    expect(pathtraceFloorPlan({ hasRealFloor: true, box })).toBeNull()
+  })
+  it('еден жоқ — жиһаз табанында, габарит центрінде, үлкен мат жазықтық', () => {
+    const plan = pathtraceFloorPlan({ hasRealFloor: false, box })!
+    expect(plan.y).toBe(0.1)
+    expect(plan.centre).toEqual({ x: 2, z: 3 })
+    expect(plan.size).toBeGreaterThanOrEqual(30)
+    expect(plan.metalness).toBe(0)
+    expect(plan.roughness).toBeGreaterThanOrEqual(0.9)
+  })
+  it('бос/жарамсыз габарит — null', () => {
+    const inf = Number.POSITIVE_INFINITY
+    expect(pathtraceFloorPlan({ hasRealFloor: false, box: { min: { x: inf, y: inf, z: inf }, max: { x: -inf, y: -inf, z: -inf } } })).toBeNull()
+    expect(pathtraceFloorPlan({ hasRealFloor: false, box: { min: { x: 0, y: Number.NaN, z: 0 }, max: { x: 1, y: 1, z: 1 } } })).toBeNull()
+  })
+  it('жалау қатырылған', () => {
+    expect(Object.isFrozen(PATHTRACE_FLOOR_USERDATA)).toBe(true)
+    expect(PATHTRACE_FLOOR_USERDATA[PATHTRACE_FLOOR_KEY]).toBe(true)
   })
 })

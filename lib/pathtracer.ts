@@ -10,7 +10,7 @@
  */
 
 import { NeutralToneMapping, SRGBColorSpace, WebGLRenderer } from 'three'
-import type { RectAreaLight, Scene } from 'three'
+import type { Material, Mesh, RectAreaLight, Scene } from 'three'
 import type { PanoramaContext } from '@/lib/panorama'
 import { pathtraceOutputSize, pathtraceSupport } from '@/src/core/render/pathtrace'
 import type { PathtraceCaps, PathtraceSupport } from '@/src/core/render/pathtrace'
@@ -25,7 +25,7 @@ const TILES = 2
 const ENV_TOP_COLOR = 0xffffff
 const ENV_BOTTOM_COLOR = 0x8a8580
 const ENV_RESOLUTION = 256
-const ENV_INTENSITY = 1
+const ENV_INTENSITY = 0.8 // 1 болғанда ақ беттер жалпақ жанып кетті: көлеңке бөлігі қалсын деп азайтылды
 
 export type PathtraceResult = { blob: Blob; samples: number; stopped: boolean }
 
@@ -103,6 +103,7 @@ async function runPathtrace(options: StartPathtraceOptions): Promise<PathtraceRe
   let environment: InstanceType<typeof GradientEquirectTexture> | null = null
   let pathTracer: InstanceType<typeof WebGLPathTracer> | null = null
   let windowLight: RectAreaLight | null = null
+  let floor: Mesh | null = null
   let scene: Scene | null = null
   let baked = false
   const markBaked = () => { if (!baked) { baked = true; options.onBaked?.() } }
@@ -122,6 +123,7 @@ async function runPathtrace(options: StartPathtraceOptions): Promise<PathtraceRe
     const built = buildPathtraceScene(context.scene, context.camera, size)
     scene = built.scene
     windowLight = built.windowLight
+    floor = built.floor
 
     environment.topColor.set(ENV_TOP_COLOR)
     environment.bottomColor.set(ENV_BOTTOM_COLOR)
@@ -180,6 +182,8 @@ async function runPathtrace(options: StartPathtraceOptions): Promise<PathtraceRe
   } finally {
     markBaked()
     windowLight?.dispose()
+    floor?.geometry.dispose()
+    ;(floor?.material as Material | undefined)?.dispose()
     environment?.dispose()
     pathTracer?.dispose()
     renderer?.dispose()
