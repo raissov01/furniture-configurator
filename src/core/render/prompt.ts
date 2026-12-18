@@ -251,6 +251,7 @@ export function buildRenderPrompt(input: RenderPromptInput): RenderPrompt {
     lines.push('Do not add items inside or on the furniture.')
   }
 
+  // Дәл рендерде стиль ЕЛЕНБЕЙДІ: интерьер стилі көріністі қайта жасауға итермелейді.
   if (input.style && !exact) lines.push(STYLE_TEXT[input.style])
   lines.push(
     `Frame: ${input.aspect} (the result is cropped to ${frame.crop.width}×${frame.crop.height} px); keep the whole furniture inside the frame with a small margin.`,
@@ -295,6 +296,10 @@ export const RenderRequestSchema = z.strictObject({
 }).superRefine((body, context) => {
   if (body.referenceMode === 'cameraReference' && !body.reference) {
     context.addIssue({ code: 'custom', path: ['reference'], message: 'cameraReference режимінде бөлме фотосы керек' })
+  }
+  // Дәл рендерде геометрия «дәл сол күйі» сақталады, ал бөлме фотосы ракурсты өзгертуге итермелейді.
+  if (body.source === 'pathtrace' && body.referenceMode === 'cameraReference') {
+    context.addIssue({ code: 'custom', path: ['source'], message: 'pathtrace дәл рендері бөлме фотосымен бірге жіберілмейді' })
   }
   if (body.referenceMode === 'scene' && body.reference) {
     context.addIssue({ code: 'custom', path: ['reference'], message: 'фото тек cameraReference режимінде' })

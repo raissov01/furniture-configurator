@@ -184,6 +184,13 @@ describe('сұрау схемасы: source', () => {
     expect(RenderRequestSchema.parse({ image, source: 'pathtrace' }).source).toBe('pathtrace')
     expect(RenderRequestSchema.safeParse({ image, source: 'other' }).success).toBe(false)
   })
+  it('pathtrace + бөлме фотосы бірге рұқсат етілмейді', () => {
+    const room = 'data:image/jpeg;base64,/9j/4AAQ'
+    const result = RenderRequestSchema.safeParse({ image, source: 'pathtrace', referenceMode: 'cameraReference', reference: room })
+    expect(result.success).toBe(false)
+    expect(result.error?.issues[0]?.path).toEqual(['source'])
+    expect(RenderRequestSchema.safeParse({ image, source: 'screenshot', referenceMode: 'cameraReference', reference: room }).success).toBe(true)
+  })
 })
 
 it('buildRenderRequest: source берілсе жіберіледі, әйтпесе өріс жоқ', () => {

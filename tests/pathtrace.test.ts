@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  PATHTRACE_HIDE_KEY, PATHTRACE_QUALITIES, clampPathtraceSamples, pathtraceCleanState, pathtraceOutputSize,
+  PATHTRACE_HIDE_KEY, PATHTRACE_HIDE_USERDATA, PATHTRACE_QUALITIES, clampPathtraceSamples, pathtraceCleanState, pathtraceOutputSize,
   pathtraceProgress, pathtraceSupport, pathtraceWindowLight, shouldHideForPathtrace,
 } from '../src/core/render/pathtrace'
 import type { PathtraceNode } from '../src/core/render/pathtrace'
@@ -147,5 +147,12 @@ describe('pathtraceCleanState', () => {
     expect(clean).toEqual({ xray: false, viewMode: 'solid', showDrilling: false, selected: null, showDimensions: false })
     expect(restore).toEqual(original)
     expect(restore).not.toBe(original)
+  })
+})
+
+describe('PATHTRACE_HIDE_USERDATA', () => {
+  it('қатырылған: ортақ объектіні кездейсоқ бүлдіруге болмайды', () => {
+    expect(Object.isFrozen(PATHTRACE_HIDE_USERDATA)).toBe(true)
+    expect(PATHTRACE_HIDE_USERDATA[PATHTRACE_HIDE_KEY]).toBe(true)
   })
 })
