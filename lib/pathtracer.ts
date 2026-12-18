@@ -9,7 +9,7 @@
  * canvas-ында БӨЛЕК WebGLRenderer ашып, тірі сахнаның көшірмесін сурейміз.
  */
 
-import { NeutralToneMapping, SRGBColorSpace, WebGLRenderer } from 'three'
+import { Color, NeutralToneMapping, SRGBColorSpace, WebGLRenderer } from 'three'
 import type { Material, Mesh, RectAreaLight, Scene } from 'three'
 import type { PanoramaContext } from '@/lib/panorama'
 import { pathtraceOutputSize, pathtraceSupport } from '@/src/core/render/pathtrace'
@@ -25,6 +25,7 @@ const TILES = 2
 const ENV_TOP_COLOR = 0xffffff
 const ENV_BOTTOM_COLOR = 0x8a8580
 const ENV_RESOLUTION = 256
+const BACKDROP_RESOLUTION = 16 // бір түсті фон: үлкен текстура керек емес
 const ENV_INTENSITY = 0.8 // 1 болғанда ақ беттер жалпақ жанып кетті: көлеңке бөлігі қалсын деп азайтылды
 
 export type PathtraceResult = { blob: Blob; samples: number; stopped: boolean }
@@ -101,6 +102,7 @@ async function runPathtrace(options: StartPathtraceOptions): Promise<PathtraceRe
 
   let renderer: WebGLRenderer | null = null
   let environment: InstanceType<typeof GradientEquirectTexture> | null = null
+  let backdrop: InstanceType<typeof GradientEquirectTexture> | null = null
   let pathTracer: InstanceType<typeof WebGLPathTracer> | null = null
   let windowLight: RectAreaLight | null = null
   let floor: Mesh | null = null
@@ -130,6 +132,21 @@ async function runPathtrace(options: StartPathtraceOptions): Promise<PathtraceRe
     environment.update()
     scene.environment = environment
     scene.environmentIntensity = ENV_INTENSITY
+
+    /*
+     * ФОНДЫ ӨЗІМІЗ ТЕКСТУРА ҚЫЛЫП БЕРЕМІЗ. Кітапхана `scene.background` Color болса,
+     * ішкі `GradientEquirectTexture`-ті түс ӨЗГЕРГЕНДЕ ғана жаңартады, ал оның
+     * әдепкі `topColor`-ы ақ. Тірі фон дәл `#ffffff` болғанда (классикалық режим)
+     * текстура ешқашан толтырылмай, фото фоны ҚАРА шықты (18.12, Chrome-да көрілді).
+     * Өз текстурамызда `update()`-ті әрқашан шақырамыз.
+     */
+    if (scene.background instanceof Color) {
+      backdrop = new GradientEquirectTexture(BACKDROP_RESOLUTION)
+      backdrop.topColor.copy(scene.background)
+      backdrop.bottomColor.copy(scene.background)
+      backdrop.update()
+      scene.background = backdrop
+    }
 
     pathTracer.renderDelay = 0
     pathTracer.fadeDuration = 0
@@ -185,6 +202,7 @@ async function runPathtrace(options: StartPathtraceOptions): Promise<PathtraceRe
     floor?.geometry.dispose()
     ;(floor?.material as Material | undefined)?.dispose()
     environment?.dispose()
+    backdrop?.dispose()
     pathTracer?.dispose()
     renderer?.dispose()
     // Бұл рендерер біздікі (тірі R3F-ке қатысы жоқ), сондықтан GPU контекстін босатамыз.

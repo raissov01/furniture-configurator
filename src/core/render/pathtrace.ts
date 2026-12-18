@@ -192,7 +192,7 @@ export const PATHTRACE_FLOOR_USERDATA: Readonly<Record<string, unknown>> = Objec
 export const PATHTRACE_BACKGROUND_FALLBACK = '#eceae6'
 
 /** Фото-еден: бөлме жоқ болғанда жиһаздың астына төселетін үлкен мат жазықтық. */
-const FLOOR_SIZE = 30 // метр: камера қандай алыс болса да, көкжиекке дейін жетеді
+const FLOOR_SIZE = 400 // метр: 30 м-де еденнің шеті кадрда көкжиек сызығы болып көрінді (18.12); 400 м-де ол көкжиекке сіңеді
 const FLOOR_COLOR = '#d9d4cc' // ашық жылы сұр
 const FLOOR_ROUGHNESS = 0.9 // мат: айна сияқты шағылыспасын
 const FLOOR_METALNESS = 0
