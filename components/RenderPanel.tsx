@@ -1,7 +1,8 @@
 'use client'
 
 /**
- * ИИ-рендер: 3D көрінісінен фотореалистік сурет.
+ * Рендер клиентке: «Фото» (браузерде дәл физикалық рендер, тегін) және
+ * ИИ-рендер (3D көрінісінен фотореалистік сурет).
  *
  * ⚠ РЕНДЕР — СУРЕТ, ӨЛШЕМ ЕМЕС. Модель пропорцияны да, түсті де сәл өзгертуі
  * мүмкін, сондықтан терезеде ол туралы ашық жазылады: клиентке жіберер
@@ -20,6 +21,7 @@ import { RENDER_ASPECTS } from '@/src/core/render/prompt'
 import type { RenderAspect } from '@/src/core/render/prompt'
 import { buildRenderRequest, cropRenderDataUrl } from '@/lib/renderPanelUi'
 import { useModalLayer } from '@/lib/useModalLayer'
+import { PathtracePanel } from '@/components/PathtracePanel'
 
 
 type HistoryRecord = { id: string; imageUrl: string; createdAt: number; aspect: RenderAspect;
@@ -49,6 +51,8 @@ export function RenderPanel({ panels, cabinets }: { panels: Panel[]; cabinets: C
   const [panoramaImage, setPanoramaImage] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<'render' | 'material' | 'lights'>('render')
+  // Әдепкі — дәл (тегін) фото; ИИ — ақылы әрі кескінді «болжайды».
+  const [mode, setMode] = useState<'photo' | 'ai'>('photo')
   const catalog = useConfigurator((s) => s.catalog)
   const projectId = useConfigurator((s) => `${s.root.id}:${s.projectName}`.slice(0, 120))
 
@@ -65,22 +69,24 @@ export function RenderPanel({ panels, cabinets }: { panels: Panel[]; cabinets: C
 
   if (!open) return null
 
-  const run = async () => {
+  // `exact` берілсе — кіріс тірі скриншот емес, дайын дәл фото (гибрид «Доработать ИИ»).
+  const run = async (exact?: string) => {
     setBusy(true)
     setError(null)
     try {
-      const canvas = document.querySelector('canvas')
-      if (!canvas) {
+      // Тірі сахна canvas-ы: фото-панельдің өз canvas-ымен шатаспау үшін контекстен аламыз.
+      const canvas = exact ? null : useConfigurator.getState().liveRenderContext?.renderer.domElement ?? document.querySelector('canvas')
+      if (!exact && !canvas) {
         setError(tr('Сцена ещё не готова'))
         return
       }
       // Скриншот — дәл сол көрініс: адам камераны қалай қойса, солай кетеді.
-      const shot = canvas.toDataURL('image/png')
+      const shot = exact ?? canvas!.toDataURL('image/png')
       const res = await fetch('/api/render', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(buildRenderRequest({ image: shot, hint, style: style as 'scandinavian' | 'modern' | 'loft' | 'classic',
-          aspect, reference, panels, cabinets, catalog, projectId })),
+          aspect, reference, panels, cabinets, catalog, projectId, ...(exact ? { source: 'pathtrace' as const } : {}) })),
       })
       const data = (await res.json()) as { image?: string; error?: string; cost?: { tiyn: number } | null;
         frame?: { crop: { x: number; y: number; width: number; height: number } }; history?: HistoryRecord | null }
@@ -144,7 +150,7 @@ export function RenderPanel({ panels, cabinets }: { panels: Panel[]; cabinets: C
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-3 flex items-center gap-2">
-          <h2 className="text-sm font-semibold">{tr('ИИ-рендер для клиента')}</h2>
+          <h2 className="text-sm font-semibold">{tr('Рендер для клиента')}</h2>
           <div className="ml-auto">
             <Button onClick={() => setOpen(false)}>{tr('Закрыть')}</Button>
           </div>
@@ -158,7 +164,16 @@ export function RenderPanel({ panels, cabinets }: { panels: Panel[]; cabinets: C
 
         {tab === 'material' ? <MaterialAppearanceEditor /> : null}
         {tab === 'lights' ? <ProjectLightsEditor /> : null}
-        {tab === 'render' ? <>
+        {tab === 'render' ? <div role="group" aria-label={tr('Режим рендера')} className="mb-3 flex gap-1">
+          {(['photo', 'ai'] as const).map((value) => <Button key={value} active={mode === value} ariaPressed={mode === value}
+            onClick={() => setMode(value)}>{value === 'photo' ? tr('Фото (точно, бесплатно)') : tr('ИИ-рендер')}</Button>)}
+        </div> : null}
+        {/* Жасырылады, бірақ жойылмайды: режим/қойынды ауысқанда сессия фотолары мен жүріп жатқан рендер сақталады.
+            Терезе жабылса, бүкіл панель жойылып, рендер тоқтайды. */}
+        <div hidden={!(tab === 'render' && mode === 'photo')}>
+          <PathtracePanel onUseAi={() => setMode('ai')} onRefine={(dataUrl) => { setMode('ai'); void run(dataUrl) }} />
+        </div>
+        {tab === 'render' && mode === 'ai' ? <>
 
         <p className="mb-3 text-[11px] leading-snug text-amber-900 dark:text-amber-400">
           {tr('Рендер — картинка, а не размер: модель может слегка изменить пропорции и цвет. Перед отправкой клиенту сверьте с деталировкой.')}
